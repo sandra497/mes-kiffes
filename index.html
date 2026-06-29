@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FF8C42">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="3 Kiffes">
+<title>3 Kiffes par Jour</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, serif; background: #FFFBF5; color: #2D2013; min-height: 100vh; }
+
+  #header {
+    background: linear-gradient(160deg, #FF8C42 0%, #FF6B6B 100%);
+    padding: 32px 20px 24px;
+    text-align: center;
+    color: white;
+  }
+  #header .emoji { font-size: 36px; margin-bottom: 4px; }
+  #header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  #header .subtitle { font-size: 14px; opacity: 0.85; margin-top: 4px; font-style: italic; }
+  #stats { display: flex; justify-content: center; gap: 32px; margin-top: 20px; }
+  #stats .stat-val { font-size: 28px; font-weight: 800; }
+  #stats .stat-label { font-size: 12px; opacity: 0.8; }
+  #stats .divider { width: 1px; background: rgba(255,255,255,0.3); }
+
+  #nav { background: white; border-bottom: 1px solid #F3E8D8; display: flex; position: sticky; top: 0; z-index: 10; }
+  #nav button { flex: 1; padding: 13px 0; border: none; background: none; cursor: pointer; font-size: 13px; font-weight: 600; font-family: Georgia, serif; color: #9CA3AF; border-bottom: 2px solid transparent; }
+  #nav button.active { color: #FF6B42; border-bottom: 2px solid #FF6B42; }
+
+  #content { max-width: 540px; margin: 0 auto; padding: 24px 16px; }
+
+  .card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 14px; border: 1px solid #F3E8D8; }
+  .card-title { font-size: 13px; color: #B08860; margin-bottom: 6px; font-style: italic; }
+
+  textarea { width: 100%; border: 1.5px solid #F3E8D8; border-radius: 12px; padding: 12px 14px; font-size: 15px; font-family: Georgia, serif; resize: none; outline: none; background: white; color: #2D2013; line-height: 1.5; transition: border-color 0.2s; }
+  textarea:focus { border-color: #FF8C42; }
+
+  #save-btn { width: 100%; padding: 14px; border: none; border-radius: 14px; cursor: pointer; font-size: 16px; font-weight: 700; font-family: Georgia, serif; transition: all 0.2s; margin-top: 4px; }
+  #save-btn.ready { background: linear-gradient(135deg, #FF8C42, #FF6B6B); color: white; }
+  #save-btn.disabled { background: #F3E8D8; color: #C4A882; cursor: not-allowed; }
+  #save-hint { text-align: center; font-size: 13px; color: #C4A882; margin-top: 10px; }
+
+  .today-date { text-align: center; font-size: 14px; color: #B08860; font-style: italic; margin-bottom: 24px; }
+  .today-done { background: #FFF0E8; border: 1px solid #FFD4B8; border-radius: 12px; padding: 10px 16px; color: #C05A1F; font-size: 14px; font-weight: 600; margin-bottom: 16px; text-align: center; }
+
+  /* Calendar */
+  .cal-title { text-align: center; font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-day-name { text-align: center; font-size: 12px; color: #B08860; font-weight: 600; padding: 4px 0; }
+  .cal-cell { aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: default; background: #F9F5F0; color: #9CA3AF; border: 2px solid transparent; }
+  .cal-cell.done { background: #FF8C42; color: white; cursor: pointer; font-size: 18px; }
+  .cal-cell.today { border-color: #FF8C42; color: #FF6B42; background: #FFF0E8; font-weight: 700; }
+  .cal-popup { margin-top: 20px; }
+  .cal-popup .kiffe-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+  .cal-popup .kiffe-emoji { font-size: 16px; flex-shrink: 0; }
+  .cal-popup .kiffe-text { font-size: 15px; line-height: 1.5; }
+
+  /* History */
+  .history-entry { background: white; border-radius: 16px; padding: 20px; margin-bottom: 14px; border: 1px solid #F3E8D8; }
+  .history-date { font-size: 13px; color: #B08860; font-style: italic; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .today-badge { background: #FFF0E8; color: #FF6B42; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; font-style: normal; }
+  .kiffe-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+  .kiffe-row:last-child { margin-bottom: 0; }
+  .empty-msg { text-align: center; padding: 40px 0; color: #C4A882; font-style: italic; line-height: 1.8; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="emoji">☀️</div>
+  <h1>3 kiffes par jour</h1>
+  <div class="subtitle">Remarquer ce qui est beau, chaque jour</div>
+  <div id="stats">
+    <div>
+      <div class="stat-val" id="streak-val">0</div>
+      <div class="stat-label">jours de suite 🔥</div>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <div class="stat-val" id="total-val">0</div>
+      <div class="stat-label">jours au total ✨</div>
+    </div>
+  </div>
+</div>
+
+<div id="nav">
+  <button class="active" onclick="showView('today')">Aujourd'hui</button>
+  <button onclick="showView('calendar')">Calendrier</button>
+  <button onclick="showView('history')">Journal</button>
+</div>
+
+<div id="content">
+  <!-- TODAY -->
+  <div id="view-today" class="view active">
+    <div class="today-date" id="today-date"></div>
+    <div id="today-done-msg" class="today-done" style="display:none">✅ Tu as noté tes 3 kiffes aujourd'hui !</div>
+    <div id="kiffe-form">
+      <div class="card">
+        <div class="card-title">Premier kiffe ✨</div>
+        <textarea id="k1" rows="2" placeholder="Un moment qui t'a fait sourire…"></textarea>
+      </div>
+      <div class="card">
+        <div class="card-title">Deuxième kiffe 🌿</div>
+        <textarea id="k2" rows="2" placeholder="Quelque chose de beau que tu as remarqué…"></textarea>
+      </div>
+      <div class="card">
+        <div class="card-title">Troisième kiffe 💛</div>
+        <textarea id="k3" rows="2" placeholder="Une petite victoire, un plaisir simple…"></textarea>
+      </div>
+      <button id="save-btn" class="disabled" onclick="saveToday()">Sauvegarder mes kiffes</button>
+      <div id="save-hint">Remplis les 3 kiffes pour sauvegarder</div>
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div id="view-calendar" class="view">
+    <div class="cal-title" id="cal-title"></div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div id="cal-popup" class="card cal-popup" style="display:none; margin-top:20px;"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="view-history" class="view">
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<script>
+const JOURS = ["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
+const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const EMOJIS = ["✨","🌿","💛"];
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function formatDate(key) {
+  const [y,m,d] = key.split("-").map(Number);
+  const date = new Date(y,m-1,d);
+  return `${JOURS[date.getDay()]} ${d} ${MOIS[m-1]} ${y}`;
+}
+function getEntries() { try { return JSON.parse(localStorage.getItem("kiffes") || "{}"); } catch(e) { return {}; } }
+function setEntries(e) { localStorage.setItem("kiffes", JSON.stringify(e)); }
+
+function getStreak(entries) {
+  const keys = Object.keys(entries).filter(k => entries[k].done).sort().reverse();
+  if (!keys.length) return 0;
+  let streak = 0;
+  let cur = new Date(); cur.setHours(0,0,0,0);
+  for (let k of keys) {
+    const [y,m,d] = k.split("-").map(Number);
+    const day = new Date(y,m-1,d);
+    const diff = Math.round((cur-day)/86400000);
+    if (diff === 0 || diff === streak) { streak++; cur = day; } else break;
+  }
+  return streak;
+}
+
+const today = todayKey();
+let selectedCalDay = null;
+
+function updateStats() {
+  const entries = getEntries();
+  document.getElementById("streak-val").textContent = getStreak(entries);
+  document.getElementById("total-val").textContent = Object.values(entries).filter(e=>e.done).length;
+}
+
+function updateTodayView() {
+  const entries = getEntries();
+  const now = new Date();
+  document.getElementById("today-date").textContent = formatDate(today);
+  if (entries[today]?.done) {
+    document.getElementById("today-done-msg").style.display = "block";
+    const k = entries[today].kiffes;
+    document.getElementById("k1").value = k[0];
+    document.getElementById("k2").value = k[1];
+    document.getElementById("k3").value = k[2];
+  }
+  checkForm();
+}
+
+function checkForm() {
+  const v1 = document.getElementById("k1").value.trim();
+  const v2 = document.getElementById("k2").value.trim();
+  const v3 = document.getElementById("k3").value.trim();
+  const btn = document.getElementById("save-btn");
+  const hint = document.getElementById("save-hint");
+  if (v1 && v2 && v3) {
+    btn.className = "ready"; hint.style.display = "none";
+  } else {
+    btn.className = "disabled"; hint.style.display = "block";
+  }
+}
+
+["k1","k2","k3"].forEach(id => document.getElementById(id).addEventListener("input", checkForm));
+
+function saveToday() {
+  const k1 = document.getElementById("k1").value.trim();
+  const k2 = document.getElementById("k2").value.trim();
+  const k3 = document.getElementById("k3").value.trim();
+  if (!k1||!k2||!k3) return;
+  const entries = getEntries();
+  entries[today] = { kiffes: [k1,k2,k3], done: true };
+  setEntries(entries);
+  document.getElementById("today-done-msg").style.display = "block";
+  document.getElementById("save-btn").textContent = "✅ Enregistré !";
+  setTimeout(() => document.getElementById("save-btn").textContent = "Sauvegarder mes kiffes", 2000);
+  updateStats();
+}
+
+function buildCalendar() {
+  const entries = getEntries();
+  const now = new Date();
+  document.getElementById("cal-title").textContent =
+    MOIS[now.getMonth()].charAt(0).toUpperCase() + MOIS[now.getMonth()].slice(1) + " " + now.getFullYear();
+  const grid = document.getElementById("cal-grid");
+  grid.innerHTML = JOURS.map(j=>`<div class="cal-day-name">${j}</div>`).join("");
+  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  for (let i=0;i<firstDay;i++) grid.innerHTML += `<div></div>`;
+  for (let d=1;d<=daysInMonth;d++) {
+    const key = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const done = entries[key]?.done;
+    const isToday = key===today;
+    let cls = "cal-cell";
+    if (done) cls += " done";
+    else if (isToday) cls += " today";
+    const inner = done ? "☀️" : d;
+    grid.innerHTML += `<div class="${cls}" ${done?`onclick="showCalDay('${key}')"`:""}>${inner}</div>`;
+  }
+}
+
+function showCalDay(key) {
+  const entries = getEntries();
+  const popup = document.getElementById("cal-popup");
+  if (selectedCalDay === key) { popup.style.display="none"; selectedCalDay=null; return; }
+  selectedCalDay = key;
+  const e = entries[key];
+  popup.innerHTML = `<div style="font-size:13px;color:#B08860;font-style:italic;margin-bottom:12px">${formatDate(key)}</div>` +
+    e.kiffes.map((k,i)=>`<div class="kiffe-row"><span class="kiffe-emoji">${EMOJIS[i]}</span><span class="kiffe-text">${k}</span></div>`).join("");
+  popup.style.display = "block";
+}
+
+function buildHistory() {
+  const entries = getEntries();
+  const keys = Object.keys(entries).filter(k=>entries[k].done).sort().reverse();
+  const list = document.getElementById("history-list");
+  if (!keys.length) {
+    list.innerHTML = `<div class="empty-msg">Ton journal est vide pour l'instant.<br>Commence par noter tes kiffes d'aujourd'hui ☀️</div>`;
+    return;
+  }
+  list.innerHTML = keys.map(key => {
+    const e = entries[key];
+    const badge = key===today ? `<span class="today-badge">Aujourd'hui</span>` : "";
+    return `<div class="history-entry">
+      <div class="history-date"><span>${formatDate(key)}</span>${badge}</div>
+      ${e.kiffes.map((k,i)=>`<div class="kiffe-row"><span style="font-size:16px;flex-shrink:0">${EMOJIS[i]}</span><span style="font-size:15px;line-height:1.5">${k}</span></div>`).join("")}
+    </div>`;
+  }).join("");
+}
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.remove("active"));
+  document.getElementById("view-"+name).classList.add("active");
+  document.querySelectorAll("#nav button")[["today","calendar","history"].indexOf(name)].classList.add("active");
+  if (name==="calendar") buildCalendar();
+  if (name==="history") buildHistory();
+}
+
+updateStats();
+updateTodayView();
+</script>
+</body>
+</html>
